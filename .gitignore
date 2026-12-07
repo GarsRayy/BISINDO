@@ -12,6 +12,7 @@ __pycache__/
 
 # Raw dataset (download from Mendeley Data)
 data/raw/
+data/Mendeley BISINDO/
 *.zip
 *.rar
 *.7z
