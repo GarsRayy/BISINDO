@@ -25,7 +25,6 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import (
     GroupKFold,
-    GroupShuffleSplit,
     GridSearchCV,
     StratifiedKFold,
     cross_val_score,
@@ -58,9 +57,11 @@ def _model_search_specs() -> dict[str, dict[str, Any]]:
                 ]
             ),
             "param_grid": {
+                "scaler": [None, StandardScaler()],
                 "clf__kernel": ["rbf", "linear"],
-                "clf__C": [1.0, 10.0, 50.0, 0.1],
+                "clf__C": [10.0, 50.0, 1.0, 0.1],
                 "clf__gamma": ["scale", 0.01, 0.001],
+                "clf__class_weight": ["balanced", None],
             },
         },
         "rf": {
@@ -69,9 +70,10 @@ def _model_search_specs() -> dict[str, dict[str, Any]]:
                 [("clf", RandomForestClassifier(random_state=RANDOM_STATE, n_jobs=-1))]
             ),
             "param_grid": {
-                "clf__n_estimators": [100, 200],
+                "clf__n_estimators": [200, 100],
                 "clf__max_depth": [None, 20, 40],
                 "clf__min_samples_split": [2, 5],
+                "clf__class_weight": ["balanced", None],
             },
         },
         "knn": {
@@ -80,9 +82,10 @@ def _model_search_specs() -> dict[str, dict[str, Any]]:
                 [("scaler", StandardScaler()), ("clf", KNeighborsClassifier())]
             ),
             "param_grid": {
+                "scaler": [None, StandardScaler()],
                 "clf__n_neighbors": [3, 5, 7, 9],
-                "clf__weights": ["uniform", "distance"],
-                "clf__metric": ["euclidean", "manhattan"],
+                "clf__weights": ["distance", "uniform"],
+                "clf__metric": ["manhattan", "euclidean"],
             },
         },
     }
@@ -94,22 +97,35 @@ def _split_dataset(
     groups: np.ndarray,
     test_size: float = 0.2,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, str]:
-    """Split using subject-independent GroupShuffleSplit when multiple participants exist."""
+    """Split using subject-independent group folds closest to target test_size."""
     unique_groups = np.unique(groups)
     has_real_groups = len(unique_groups) >= 3 and not (
         len(unique_groups) == 1 and unique_groups[0] == "unknown"
     )
     if has_real_groups:
-        splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=RANDOM_STATE)
-        train_idx, test_idx = next(splitter.split(X, y, groups))
-        return (
-            X[train_idx],
-            X[test_idx],
-            y[train_idx],
-            y[test_idx],
-            groups[train_idx],
-            "group_shuffle_split",
-        )
+        n_classes = len(np.unique(y))
+        best_split: tuple[np.ndarray, np.ndarray] | None = None
+        best_diff = float("inf")
+        n_splits = min(5, len(unique_groups))
+        gkf = GroupKFold(n_splits=n_splits)
+        for train_idx, test_idx in gkf.split(X, y, groups):
+            if len(np.unique(y[train_idx])) < n_classes:
+                continue
+            frac = len(test_idx) / len(y)
+            diff = abs(frac - test_size)
+            if diff < best_diff:
+                best_diff = diff
+                best_split = (train_idx, test_idx)
+        if best_split is not None:
+            train_idx, test_idx = best_split
+            return (
+                X[train_idx],
+                X[test_idx],
+                y[train_idx],
+                y[test_idx],
+                groups[train_idx],
+                "group_independent_split",
+            )
 
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=test_size, stratify=y, random_state=RANDOM_STATE
@@ -220,7 +236,7 @@ def _save_plots(
         ax.scatter(coords[mask, 0], coords[mask, 1], s=18, alpha=0.7, label=lbl)
     ax.set_xlabel(f"PC1 ({var_ratio[0] * 100:.1f}% variance)")
     ax.set_ylabel(f"PC2 ({var_ratio[1] * 100:.1f}% variance)")
-    ax.set_title("Proyeksi PCA 2D Fitur Landmark BISINDO (126-D)")
+    ax.set_title("Proyeksi PCA 2D Fitur Landmark BISINDO (129-D)")
     if len(classes) <= 26:
         ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=7, ncol=2)
     fig.tight_layout()
@@ -248,7 +264,7 @@ def run_training_pipeline(
 
     X_train, X_test, y_train, y_test, train_groups, split_strategy = _split_dataset(X, y, groups)
 
-    if split_strategy == "group_shuffle_split" and len(np.unique(train_groups)) >= 3:
+    if split_strategy == "group_independent_split" and len(np.unique(train_groups)) >= 3:
         n_splits = min(5, len(np.unique(train_groups)))
         cv_splitter: Any = GroupKFold(n_splits=n_splits)
         cv_groups: np.ndarray | None = train_groups
@@ -291,12 +307,17 @@ def run_training_pipeline(
         strat_scores = cross_val_score(best_model, X_train, y_train, cv=strat_cv, scoring="f1_macro")
 
         model_path = models_dir / f"{key}_bisindo.joblib"
-        joblib.dump(best_model, model_path)
+        joblib.dump(best_model, model_path, compress=3)
+
+        best_params_serializable = {
+            k: (v if isinstance(v, (str, int, float, bool, type(None))) else str(v))
+            for k, v in search.best_params_.items()
+        }
 
         results[key] = {
             "display_name": spec["display_name"],
             "model_path": str(model_path),
-            "best_params": search.best_params_,
+            "best_params": best_params_serializable,
             "cv_macro_f1": round(float(search.best_score_), 4),
             "stratified_cv_macro_f1": round(float(np.mean(strat_scores)), 4),
             "test_metrics": test_metrics,
