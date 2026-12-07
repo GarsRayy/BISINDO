@@ -46,15 +46,34 @@ def test_normalize_two_hand_landmarks_padding_and_ordering() -> None:
     vec_lr = normalize_two_hand_landmarks([left_hand, right_hand])
     vec_rl = normalize_two_hand_landmarks([right_hand, left_hand])
     assert np.allclose(vec_lr, vec_rl, atol=1e-6)
+    assert not np.allclose(vec_lr[2 * HAND_FEATURE_DIM :], 0.0)
     assert np.allclose(normalize_two_hand_landmarks([]), 0.0)
+
+    # Resting hand at bottom of frame should be dropped, leaving 1 active hand
+    active_hand = _make_hand(offset_x=0.3)
+    active_hand[:, 1] *= 0.4
+    resting_hand = _make_hand(offset_x=0.4)
+    resting_hand[:, 1] += 0.65
+    filtered_vec = normalize_two_hand_landmarks([active_hand, resting_hand], ["Right", "Left"])
+    assert np.allclose(filtered_vec[HAND_FEATURE_DIM:], 0.0)
+
+    # Left vs Right single hand should mirror x-coordinates into canonical space
+    right_vec = normalize_two_hand_landmarks([active_hand], ["Right"])
+    mirrored_input = active_hand.copy()
+    mirrored_input[:, 0] *= -1.0
+    left_vec = normalize_two_hand_landmarks([mirrored_input], ["Left"])
+    assert np.allclose(right_vec, left_vec, atol=1e-6)
 
 
 def test_infer_metadata_layouts(tmp_path: Path) -> None:
     p1 = tmp_path / "participant_1" / "a" / "img_01.jpg"
     assert infer_metadata(p1, tmp_path) == ("participant_1", "A")
 
-    p2 = tmp_path / "b" / "p3_sample.png"
-    assert infer_metadata(p2, tmp_path) == ("p3", "B")
+    p2 = tmp_path / "b" / "B_0001_AR.jpg"
+    assert infer_metadata(p2, tmp_path) == ("group_ar", "B")
+
+    p3 = tmp_path / "a" / "A_0001.jpg"
+    assert infer_metadata(p3, tmp_path) == ("group_base", "A")
 
 
 def test_prediction_smoother_and_word_builder() -> None:
@@ -117,7 +136,7 @@ def test_end_to_end_training_and_inference_smoke(tmp_path: Path) -> None:
         quick=True,
     )
 
-    assert summary["split_strategy"] == "group_shuffle_split"
+    assert summary["split_strategy"] == "group_independent_split"
     assert set(summary["models"].keys()) == {"svm", "rf", "knn"}
     assert metrics_json.exists()
     assert (figures_dir / "model_comparison.png").exists()
