@@ -216,7 +216,7 @@ def _render_dataset_tab() -> None:
 
     pca_fig = FIGURES_DIR / "pca_2d_projection.png"
     if pca_fig.exists():
-        st.image(str(pca_fig), caption="Proyeksi PCA 2D Ruang Fitur Landmark (126-D)", use_container_width=True)
+        st.image(str(pca_fig), caption="Proyeksi PCA 2D Ruang Fitur Landmark (129-D)", use_container_width=True)
 
     if DEFAULT_DATASET_CSV.exists():
         df_head = pd.read_csv(DEFAULT_DATASET_CSV, nrows=10)
@@ -230,7 +230,7 @@ def main() -> None:
 
     st.title("IsyaratKu: Pengenalan Alfabet BISINDO Real-Time")
     st.caption(
-        "Berbasis Landmark Tangan MediaPipe (126-D) & Support Vector Machine (Pembanding: Random Forest, kNN)"
+        "Berbasis Landmark Tangan MediaPipe (129-D) & Support Vector Machine (Pembanding: Random Forest, kNN)"
     )
 
     predictor = BisindoPredictor()
