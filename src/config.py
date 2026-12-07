@@ -4,7 +4,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
-RAW_DATA_DIR = DATA_DIR / "raw"
+RAW_DATA_DIR = DATA_DIR / "Mendeley BISINDO"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 MODELS_DIR = PROJECT_ROOT / "models"
 REPORTS_DIR = PROJECT_ROOT / "reports"
@@ -21,7 +21,8 @@ NUM_HANDS = 2
 LANDMARKS_PER_HAND = 21
 COORDS_PER_LANDMARK = 3
 HAND_FEATURE_DIM = LANDMARKS_PER_HAND * COORDS_PER_LANDMARK  # 63
-FEATURE_DIM = NUM_HANDS * HAND_FEATURE_DIM  # 126
+INTER_HAND_DIM = 3  # normalized (dx, dy, dz) between wrists when 2 hands detected
+FEATURE_DIM = NUM_HANDS * HAND_FEATURE_DIM + INTER_HAND_DIM  # 129
 FEATURE_COLUMNS = [f"f{i}" for i in range(FEATURE_DIM)]
 
 MIN_DETECTION_CONFIDENCE = 0.5
