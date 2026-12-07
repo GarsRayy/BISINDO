@@ -1,0 +1,75 @@
+{
+  "dataset_csv": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\data\\processed\\bisindo_landmarks.csv",
+  "total_samples": 5766,
+  "train_samples": 4480,
+  "test_samples": 1286,
+  "num_classes": 26,
+  "split_strategy": "group_independent_split",
+  "cv_strategy": "GroupKFold(n_splits=3)",
+  "models": {
+    "svm": {
+      "display_name": "Support Vector Machine (SVM)",
+      "model_path": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\models\\svm_bisindo.joblib",
+      "best_params": {
+        "clf__C": 10.0,
+        "clf__class_weight": "balanced",
+        "clf__gamma": "scale",
+        "clf__kernel": "rbf",
+        "scaler": null
+      },
+      "cv_macro_f1": 0.658,
+      "stratified_cv_macro_f1": 0.8623,
+      "test_metrics": {
+        "accuracy": 0.6983,
+        "macro_precision": 0.6899,
+        "macro_recall": 0.7014,
+        "macro_f1": 0.6789,
+        "weighted_f1": 0.6935,
+        "inference_ms_per_sample": 1.0184,
+        "roc_auc_ovr_macro": 0.9668
+      }
+    },
+    "rf": {
+      "display_name": "Random Forest",
+      "model_path": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\models\\rf_bisindo.joblib",
+      "best_params": {
+        "clf__class_weight": "balanced",
+        "clf__max_depth": null,
+        "clf__min_samples_split": 5,
+        "clf__n_estimators": 200
+      },
+      "cv_macro_f1": 0.5609,
+      "stratified_cv_macro_f1": 0.8445,
+      "test_metrics": {
+        "accuracy": 0.6485,
+        "macro_precision": 0.6373,
+        "macro_recall": 0.65,
+        "macro_f1": 0.6282,
+        "weighted_f1": 0.6527,
+        "inference_ms_per_sample": 0.1028,
+        "roc_auc_ovr_macro": 0.9511
+      }
+    },
+    "knn": {
+      "display_name": "k-Nearest Neighbors (kNN)",
+      "model_path": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\models\\knn_bisindo.joblib",
+      "best_params": {
+        "clf__metric": "euclidean",
+        "clf__n_neighbors": 3,
+        "clf__weights": "distance",
+        "scaler": null
+      },
+      "cv_macro_f1": 0.602,
+      "stratified_cv_macro_f1": 0.8662,
+      "test_metrics": {
+        "accuracy": 0.6275,
+        "macro_precision": 0.6458,
+        "macro_recall": 0.634,
+        "macro_f1": 0.6196,
+        "weighted_f1": 0.6342,
+        "inference_ms_per_sample": 0.1248,
+        "roc_auc_ovr_macro": 0.8644
+      }
+    }
+  }
+}
