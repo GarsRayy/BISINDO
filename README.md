@@ -29,7 +29,9 @@ BISINDO/
 │   ├── raw/                     # Opsional folder citra lokal (atau otomatis via --kaggle)
 │   └── processed/               # Hasil ekstraksi bisindo_landmarks.csv & audit JSON
 ├── models/                      # Model terlatih (.joblib) & ringkasan metrik
-├── notebooks/                   # Eksplorasi Jupyter (opsional)
+├── notebooks/
+│   ├── IsyaratKu_EDA_dan_Pemodelan.ipynb  # Notebook EDA, proyeksi PCA, & uji prediksi
+│   └── README.md                          # Panduan menjalankan notebook
 ├── reports/
 │   └── figures/                 # Grafik evaluasi, confusion matrix, & proyeksi PCA
 ├── src/
@@ -63,6 +65,8 @@ Dataset Kaggle `agungmrf/indonesian-sign-language-bisindo` dapat diunduh sekalig
 python -m src.build_dataset --kaggle --output-csv data/processed/bisindo_landmarks.csv
 ```
 Atau arahkan manual ke folder citra lokal dengan `--input-dir <path_ke_folder_images>`. Struktur `images/train/<Huruf>/*.jpg`, `images/val/<Huruf>/*.jpg`, `<Partisipan>/<Huruf>/*.jpg`, maupun `<Huruf>/*.jpg` semuanya didukung otomatis.
+
+Hasil ekstraksi Kaggle yang tersimpan di `data/processed/bisindo_landmarks.csv` mencakup **9.085** dari **11.470** citra (`79,21%` detection rate; `7.252` `train` dan `1.833` `val`). Rincian skema dan audit tersedia di `data/processed/README.md`, sedangkan eksplorasi visualnya dapat dilihat di `notebooks/IsyaratKu_EDA_dan_Pemodelan.ipynb`.
 
 ### 3. Pelatihan & Evaluasi Model (Kamu)
 ```powershell

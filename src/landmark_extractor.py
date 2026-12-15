@@ -63,10 +63,11 @@ def normalize_single_hand(landmarks: np.ndarray, mirror_x: bool = False) -> np.n
 def normalize_two_hand_landmarks(
     hands: Sequence[np.ndarray],
     handedness: Sequence[str] | None = None,
+    filter_resting: bool = False,
 ) -> np.ndarray:
     """Build a fixed 129-D feature vector from 0, 1, or 2 detected hand landmark arrays.
 
-    - Resting lap hands (far below the signing hand) are filtered out first.
+    - Optionally filters a resting lap hand when filter_resting=True.
     - When 1 hand remains, left-hand x-coordinates are mirrored so 1-hand signs are
       invariant to left- vs right-handed signers.
     - When 2 hands remain, they are sorted left-to-right by wrist x-coordinate and the
@@ -76,7 +77,11 @@ def normalize_two_hand_landmarks(
     if not hands:
         return output
 
-    active_hands, active_labels = filter_resting_hands(hands, handedness)
+    if filter_resting:
+        active_hands, active_labels = filter_resting_hands(hands, handedness)
+    else:
+        active_hands = [np.asarray(h, dtype=np.float32) for h in hands[:NUM_HANDS]]
+        active_labels = list(handedness[:NUM_HANDS]) if handedness is not None else None
 
     if len(active_hands) == 1:
         mirror = bool(active_labels and active_labels[0].lower() == "left")
@@ -104,11 +109,13 @@ class HandLandmarkExtractor:
         max_num_hands: int = NUM_HANDS,
         min_detection_confidence: float = MIN_DETECTION_CONFIDENCE,
         min_tracking_confidence: float = MIN_TRACKING_CONFIDENCE,
+        filter_resting: bool = False,
     ) -> None:
         import cv2
         import mediapipe as mp
 
         self._cv2 = cv2
+        self._filter_resting = filter_resting
         self._mp_hands = mp.solutions.hands
         self._mp_draw = mp.solutions.drawing_utils
         self._mp_styles = mp.solutions.drawing_styles
@@ -172,6 +179,11 @@ class HandLandmarkExtractor:
                     self._mp_styles.get_default_hand_connections_style(),
                 )
 
-        kept_hands, kept_labels = filter_resting_hands(raw_hands, hand_labels)
-        features = normalize_two_hand_landmarks(kept_hands, kept_labels)
+        if self._filter_resting:
+            kept_hands, kept_labels = filter_resting_hands(raw_hands, hand_labels)
+        else:
+            kept_hands, kept_labels = raw_hands, hand_labels
+        features = normalize_two_hand_landmarks(
+            kept_hands, kept_labels, filter_resting=self._filter_resting
+        )
         return features, annotated, len(kept_hands)

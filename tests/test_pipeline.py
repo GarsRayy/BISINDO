@@ -7,8 +7,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
-from src.build_dataset import infer_metadata
+from src.build_dataset import infer_metadata, infer_source_kind, resolve_input_dir
 from src.config import FEATURE_COLUMNS, FEATURE_DIM, HAND_FEATURE_DIM, LANDMARKS_PER_HAND
 from src.inference import BisindoPredictor, PredictionSmoother, WordBuilder
 from src.landmark_extractor import normalize_single_hand, normalize_two_hand_landmarks
@@ -49,6 +50,10 @@ def test_normalize_two_hand_landmarks_padding_and_ordering() -> None:
     assert not np.allclose(vec_lr[2 * HAND_FEATURE_DIM :], 0.0)
     assert np.allclose(normalize_two_hand_landmarks([]), 0.0)
 
+    # Default filter_resting=False keeps both hands in the 129-D vector
+    unfiltered_vec = normalize_two_hand_landmarks([active_hand, resting_hand], ["Right", "Left"])
+    assert not np.allclose(unfiltered_vec[HAND_FEATURE_DIM:], 0.0)
+
     # Resting hand at bottom of frame should be dropped when filter_resting=True
     active_hand = _make_hand(offset_x=0.3)
     active_hand[:, 1] *= 0.4
@@ -79,6 +84,31 @@ def test_infer_metadata_layouts(tmp_path: Path) -> None:
 
     p4 = tmp_path / "images" / "train" / "a" / "augmented_image_1.jpg"
     assert infer_metadata(p4, tmp_path) == ("train", "A")
+
+    p5 = tmp_path / "images" / "val" / "b" / "rotate_image_2.jpg"
+    assert infer_metadata(p5, tmp_path) == ("val", "B")
+
+    p6 = tmp_path / "images" / "test" / "c" / "10.jpg"
+    assert infer_metadata(p6, tmp_path) == ("test", "C")
+
+
+def test_infer_source_kind() -> None:
+    assert infer_source_kind(Path("train/A/augmented_image_1.jpg")) == "augmented"
+    assert infer_source_kind(Path("val/B/FLIP_image_2.jpg")) == "augmented"
+    assert infer_source_kind(Path("val/C/Rotate_image_3.jpg")) == "augmented"
+    assert infer_source_kind(Path("train/A/12.jpg")) == "original"
+    assert infer_source_kind(Path("A/A_0001.jpg")) == "original"
+
+
+def test_resolve_input_dir_local_and_missing(tmp_path: Path) -> None:
+    local_dir = tmp_path / "local_bisindo"
+    (local_dir / "A").mkdir(parents=True)
+    (local_dir / "A" / "sample.jpg").write_bytes(b"fake-jpg")
+    assert resolve_input_dir(local_dir, use_kaggle=False) == local_dir
+
+    missing_dir = tmp_path / "does_not_exist"
+    with pytest.raises(FileNotFoundError):
+        resolve_input_dir(missing_dir, use_kaggle=False)
 
 
 def test_prediction_smoother_and_word_builder() -> None:
