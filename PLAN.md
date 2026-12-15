@@ -2,7 +2,7 @@
 
 ## 1. Informasi Proyek
 - **Judul:** IsyaratKu: Sistem Pengenalan Alfabet Bahasa Isyarat BISINDO Real-Time Berbasis Landmark Tangan Menggunakan Support Vector Machine
-- **Sumber Dataset:** BISINDO DATASET — Mendeley Data (`4xnkvr88tk`, DOI: `10.17632/4xnkvr88tk.1`), 7 partisipan, 26 kelas (A–Z)
+- **Sumber Dataset:** Indonesian Sign Language (BISINDO) — Kaggle (`agungmrf/indonesian-sign-language-bisindo`, `11.470` citra dalam split `train` & `val`, 26 kelas A–Z)
 - **Model Utama:** Support Vector Machine (SVM)
 - **Model Pembanding:** Random Forest & k-Nearest Neighbors (kNN)
 - **Deadline Pengumpulan:** **16 Desember 2026** (Laporan PDF + Video YouTube maks. 15 menit)
@@ -12,21 +12,22 @@
 
 ## 2. Desain Arsitektur Sistem
 
-### 2.1 Representasi Fitur (126 Dimensi, 2 Tangan)
+### 2.1 Representasi Fitur (129 Dimensi, 2 Tangan + Relasi Inter-Tangan)
 Karena alfabet BISINDO menggunakan gestur **1 tangan maupun 2 tangan**, `MediaPipe Hands` dijalankan dengan `max_num_hands=2`:
-- Setiap tangan memiliki 21 titik $(x, y, z)$ = **63 fitur**.
-- Dua slot tangan disusun secara deterministik (tangan kiri / *wrist* lebih kiri di slot 0, tangan kanan / *wrist* lebih kanan di slot 1). Jika hanya 1 tangan terdeteksi, 63 fitur slot kedua diisi `0.0`.
+- Setiap tangan memiliki 21 titik $(x, y, z)$ = **63 fitur**, ditambah **3 fitur jarak relatif** antar-*wrist* $(dx, dy, dz)$ saat 2 tangan terdeteksi (total **129 fitur**).
+- Koordinat tangan tunggal di-*mirror* ke ruang kanonik kanan, sedangkan 2 tangan diurutkan deterministik (tangan kiri di slot 0, tangan kanan di slot 1). Jika hanya 1 tangan terdeteksi, 66 fitur slot kedua & inter-tangan diisi `0.0`.
 - **Normalisasi (*Translation & Scale Invariance*):**
   - Koordinat tiap tangan digeser relatif terhadap *wrist* (titik 0): $p'_i = p_i - p_0$.
   - Diskalakan oleh norma maksimum koordinat relatif tangan: $\hat{p}_i = p'_i / \max(\|p'_j\|_2, \epsilon)$.
 
 ### 2.2 Pipeline Eksperimen & Validasi
-- **Anti-*Data Leakage*:** Menggunakan **Subject-Independent Split** berbasis kolom `participant` (mis. `GroupShuffleSplit` / `GroupKFold`) agar citra dari partisipan yang sama tidak tercampur antara data latih dan data uji; dibandingkan dengan *Stratified K-Fold* sebagai analisis.
+- **Validasi Terpisah (`kaggle_predefined_split`):** Menggunakan pembagian resmi Kaggle (`images/train` vs `images/val`) dengan `StratifiedKFold(n_splits=5)` pada `train`, serta fallback *Group-Independent Split* (`GroupKFold`) jika dataset memiliki kolom multi-partisipan.
 - **Pipeline Model:**
-  - `SVM`: `StandardScaler` + `SVC(probability=True)` (`GridSearchCV` pada `kernel`, `C`, `gamma`).
-  - `Random Forest`: `RandomForestClassifier` (`GridSearchCV` pada `n_estimators`, `max_depth`, `min_samples_split`).
-  - `kNN`: `StandardScaler` + `KNeighborsClassifier` (`GridSearchCV` pada `n_neighbors`, `weights`, `metric`).
-- **Metrik Evaluasi:** `Accuracy`, `Macro Precision`, `Macro Recall`, `Macro F1-Score`, `Confusion Matrix`, dan **Latensi Inferensi (ms/sampel)**.
+  - `SVM`: `StandardScaler` + `SVC(probability=True)` (`GridSearchCV` pada `kernel`, `C`, `gamma`, `class_weight`).
+  - `Random Forest`: `RandomForestClassifier` (`GridSearchCV` pada `n_estimators`, `max_depth`, `min_samples_split`, `class_weight`).
+  - `kNN`: opsional `StandardScaler` + `KNeighborsClassifier` (`GridSearchCV` pada `n_neighbors`, `weights`, `metric`).
+- **Eksperimen Reduksi Dimensi (Materi 07):** Evaluasi tambahan `PCA(40)` pada fitur 129-D + SVM.
+- **Metrik Evaluasi:** `Accuracy`, `Macro Precision`, `Macro Recall`, `Macro F1-Score`, `Weighted F1-Score`, `ROC-AUC (OvR)`, `Confusion Matrix`, dan **Latensi Inferensi (ms/sampel)**.
 
 ### 2.3 Aplikasi Web (`Streamlit` + `OpenCV`)
 - Menggunakan modul **`src/landmark_extractor.py`** yang sama persis dengan fase training.

@@ -53,7 +53,7 @@ def _model_search_specs() -> dict[str, dict[str, Any]]:
             "pipeline": Pipeline(
                 [
                     ("scaler", StandardScaler()),
-                    ("clf", SVC(probability=True, random_state=RANDOM_STATE)),
+                    ("clf", SVC(probability=False, random_state=RANDOM_STATE)),
                 ]
             ),
             "param_grid": {
@@ -97,8 +97,22 @@ def _split_dataset(
     groups: np.ndarray,
     test_size: float = 0.2,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, str]:
-    """Split using subject-independent group folds closest to target test_size."""
+    """Split using predefined train/val folders, group folds, or stratified hold-out."""
     unique_groups = np.unique(groups)
+    unique_set = set(unique_groups.tolist())
+    if "train" in unique_set and ("val" in unique_set or "test" in unique_set):
+        val_key = "val" if "val" in unique_set else "test"
+        train_mask = groups == "train"
+        test_mask = groups == val_key
+        return (
+            X[train_mask],
+            X[test_mask],
+            y[train_mask],
+            y[test_mask],
+            np.array([]),
+            "kaggle_predefined_split",
+        )
+
     has_real_groups = len(unique_groups) >= 3 and not (
         len(unique_groups) == 1 and unique_groups[0] == "unknown"
     )
@@ -260,9 +274,18 @@ def run_training_pipeline(
         if "participant" in df.columns
         else np.array(["unknown"] * len(df))
     )
+    source_kinds = df["source_kind"].astype(str).to_numpy() if "source_kind" in df.columns else None
     classes = np.array(sorted(np.unique(y)))
 
     X_train, X_test, y_train, y_test, train_groups, split_strategy = _split_dataset(X, y, groups)
+    X_orig_val: np.ndarray | None = None
+    y_orig_val: np.ndarray | None = None
+    if split_strategy == "kaggle_predefined_split" and source_kinds is not None:
+        val_key = "val" if "val" in set(groups.tolist()) else "test"
+        orig_val_mask = (groups == val_key) & (source_kinds == "original")
+        if np.any(orig_val_mask):
+            X_orig_val = X[orig_val_mask]
+            y_orig_val = y[orig_val_mask]
 
     if split_strategy == "group_independent_split" and len(np.unique(train_groups)) >= 3:
         n_splits = min(5, len(np.unique(train_groups)))
@@ -282,6 +305,7 @@ def run_training_pipeline(
     cm_svm = np.zeros((len(classes), len(classes)), dtype=int)
 
     for key, spec in specs.items():
+        print(f"Tuning {spec['display_name']}...", flush=True)
         param_grid = spec["param_grid"]
         if quick:
             param_grid = {k: v[:1] for k, v in param_grid.items()}
@@ -292,25 +316,41 @@ def run_training_pipeline(
             cv=cv_splitter,
             scoring="f1_macro",
             n_jobs=-1,
-            refit=True,
+            refit=(key != "svm"),
         )
         search.fit(X_train, y_train, groups=cv_groups)
-        best_model: Pipeline = search.best_estimator_
+        from sklearn.base import clone
+
+        if key == "svm":
+            # Tune with probability=False (predict() is identical), then refit once with probability=True
+            best_model: Pipeline = clone(spec["pipeline"])
+            best_model.set_params(**search.best_params_, clf__probability=True)
+            best_model.fit(X_train, y_train)
+        else:
+            best_model = search.best_estimator_
 
         test_metrics, cm = _evaluate_model(best_model, X_test, y_test, classes)
         if key == "svm":
             cm_svm = cm
 
+        original_val_metrics: dict[str, Any] | None = None
+        if X_orig_val is not None and y_orig_val is not None:
+            original_val_metrics, _ = _evaluate_model(best_model, X_orig_val, y_orig_val, classes)
+
         # Compare against Stratified K-Fold CV on training set to inspect leakage vs generalization
         strat_n = max(2, min(5, int(pd.Series(y_train).value_counts().min())))
         strat_cv = StratifiedKFold(n_splits=strat_n, shuffle=True, random_state=RANDOM_STATE)
-        strat_scores = cross_val_score(best_model, X_train, y_train, cv=strat_cv, scoring="f1_macro")
+        cv_eval_model = clone(best_model)
+        if key == "svm":
+            cv_eval_model.set_params(clf__probability=False)
+        strat_scores = cross_val_score(
+            cv_eval_model, X_train, y_train, cv=strat_cv, scoring="f1_macro", n_jobs=-1
+        )
 
         # Stratified 80/20 Hold-Out benchmark on full dataset (same-pool baseline comparison)
         X_s_tr, X_s_te, y_s_tr, y_s_te = train_test_split(
             X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE
         )
-        from sklearn.base import clone
 
         strat_model = clone(best_model)
         strat_model.fit(X_s_tr, y_s_tr)
@@ -331,6 +371,7 @@ def run_training_pipeline(
             "cv_macro_f1": round(float(search.best_score_), 4),
             "stratified_cv_macro_f1": round(float(np.mean(strat_scores)), 4),
             "stratified_holdout_metrics": strat_holdout_metrics,
+            "original_val_metrics": original_val_metrics,
             "test_metrics": test_metrics,
         }
 

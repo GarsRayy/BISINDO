@@ -49,12 +49,14 @@ def test_normalize_two_hand_landmarks_padding_and_ordering() -> None:
     assert not np.allclose(vec_lr[2 * HAND_FEATURE_DIM :], 0.0)
     assert np.allclose(normalize_two_hand_landmarks([]), 0.0)
 
-    # Resting hand at bottom of frame should be dropped, leaving 1 active hand
+    # Resting hand at bottom of frame should be dropped when filter_resting=True
     active_hand = _make_hand(offset_x=0.3)
     active_hand[:, 1] *= 0.4
     resting_hand = _make_hand(offset_x=0.4)
     resting_hand[:, 1] += 0.65
-    filtered_vec = normalize_two_hand_landmarks([active_hand, resting_hand], ["Right", "Left"])
+    filtered_vec = normalize_two_hand_landmarks(
+        [active_hand, resting_hand], ["Right", "Left"], filter_resting=True
+    )
     assert np.allclose(filtered_vec[HAND_FEATURE_DIM:], 0.0)
 
     # Left vs Right single hand should mirror x-coordinates into canonical space
@@ -74,6 +76,9 @@ def test_infer_metadata_layouts(tmp_path: Path) -> None:
 
     p3 = tmp_path / "a" / "A_0001.jpg"
     assert infer_metadata(p3, tmp_path) == ("group_base", "A")
+
+    p4 = tmp_path / "images" / "train" / "a" / "augmented_image_1.jpg"
+    assert infer_metadata(p4, tmp_path) == ("train", "A")
 
 
 def test_prediction_smoother_and_word_builder() -> None:
@@ -155,3 +160,7 @@ def test_end_to_end_training_and_inference_smoke(tmp_path: Path) -> None:
     assert 0.0 <= conf <= 1.0
     assert len(top3) == 3
     assert lat_ms >= 0.0
+
+    all_preds = predictor.predict_all(sample_vec)
+    assert set(all_preds.keys()) == {"SVM (Utama)", "Random Forest", "kNN"}
+    assert all_preds["SVM (Utama)"][0] == "A"
