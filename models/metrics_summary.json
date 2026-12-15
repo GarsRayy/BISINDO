@@ -1,0 +1,115 @@
+{
+  "dataset_csv": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\data\\processed\\bisindo_landmarks.csv",
+  "total_samples": 5766,
+  "train_samples": 4480,
+  "test_samples": 1286,
+  "num_classes": 26,
+  "split_strategy": "group_independent_split",
+  "cv_strategy": "GroupKFold(n_splits=3)",
+  "models": {
+    "svm": {
+      "display_name": "Support Vector Machine (SVM)",
+      "model_path": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\models\\svm_bisindo.joblib",
+      "best_params": {
+        "clf__C": 10.0,
+        "clf__class_weight": "balanced",
+        "clf__gamma": "scale",
+        "clf__kernel": "rbf",
+        "scaler": null
+      },
+      "cv_macro_f1": 0.658,
+      "stratified_cv_macro_f1": 0.8623,
+      "stratified_holdout_metrics": {
+        "accuracy": 0.8328,
+        "macro_precision": 0.8437,
+        "macro_recall": 0.8448,
+        "macro_f1": 0.8389,
+        "weighted_f1": 0.8333,
+        "inference_ms_per_sample": 1.4623,
+        "roc_auc_ovr_macro": 0.9914
+      },
+      "test_metrics": {
+        "accuracy": 0.6983,
+        "macro_precision": 0.6899,
+        "macro_recall": 0.7014,
+        "macro_f1": 0.6789,
+        "weighted_f1": 0.6935,
+        "inference_ms_per_sample": 0.825,
+        "roc_auc_ovr_macro": 0.9668
+      }
+    },
+    "rf": {
+      "display_name": "Random Forest",
+      "model_path": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\models\\rf_bisindo.joblib",
+      "best_params": {
+        "clf__class_weight": "balanced",
+        "clf__max_depth": null,
+        "clf__min_samples_split": 5,
+        "clf__n_estimators": 200
+      },
+      "cv_macro_f1": 0.5609,
+      "stratified_cv_macro_f1": 0.8445,
+      "stratified_holdout_metrics": {
+        "accuracy": 0.8354,
+        "macro_precision": 0.8363,
+        "macro_recall": 0.8417,
+        "macro_f1": 0.836,
+        "weighted_f1": 0.8349,
+        "inference_ms_per_sample": 0.1611,
+        "roc_auc_ovr_macro": 0.9922
+      },
+      "test_metrics": {
+        "accuracy": 0.6485,
+        "macro_precision": 0.6373,
+        "macro_recall": 0.65,
+        "macro_f1": 0.6282,
+        "weighted_f1": 0.6527,
+        "inference_ms_per_sample": 0.327,
+        "roc_auc_ovr_macro": 0.9511
+      }
+    },
+    "knn": {
+      "display_name": "k-Nearest Neighbors (kNN)",
+      "model_path": "C:\\Users\\Administrator\\Downloads\\Documents\\MachineLearning\\BISINDO\\models\\knn_bisindo.joblib",
+      "best_params": {
+        "clf__metric": "euclidean",
+        "clf__n_neighbors": 3,
+        "clf__weights": "distance",
+        "scaler": null
+      },
+      "cv_macro_f1": 0.602,
+      "stratified_cv_macro_f1": 0.8662,
+      "stratified_holdout_metrics": {
+        "accuracy": 0.8518,
+        "macro_precision": 0.854,
+        "macro_recall": 0.8565,
+        "macro_f1": 0.8541,
+        "weighted_f1": 0.8505,
+        "inference_ms_per_sample": 0.1425,
+        "roc_auc_ovr_macro": 0.9582
+      },
+      "test_metrics": {
+        "accuracy": 0.6275,
+        "macro_precision": 0.6458,
+        "macro_recall": 0.634,
+        "macro_f1": 0.6196,
+        "weighted_f1": 0.6342,
+        "inference_ms_per_sample": 0.1598,
+        "roc_auc_ovr_macro": 0.8644
+      }
+    }
+  },
+  "pca_experiment": {
+    "n_components": 40,
+    "explained_variance_ratio_sum": 0.9983,
+    "test_metrics": {
+      "accuracy": 0.6998,
+      "macro_precision": 0.7088,
+      "macro_recall": 0.7058,
+      "macro_f1": 0.6902,
+      "weighted_f1": 0.7028,
+      "inference_ms_per_sample": 1.1131,
+      "roc_auc_ovr_macro": 0.9662
+    }
+  }
+}
