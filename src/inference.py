@@ -56,6 +56,12 @@ class BisindoPredictor:
         latency_ms = (time.perf_counter() - t0) * 1000.0
         return best_label, best_conf, top3, latency_ms
 
+    def predict_all(
+        self, features: np.ndarray
+    ) -> dict[str, tuple[str, float, list[tuple[str, float]], float]]:
+        """Run inference across all loaded models simultaneously."""
+        return {name: self.predict(features, name) for name in self.models}
+
 
 class PredictionSmoother:
     """Stabilizes noisy frame-level predictions using a sliding majority window."""
