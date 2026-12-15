@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.build_dataset import infer_metadata
+from src.build_dataset import infer_metadata, infer_source_kind
 from src.config import FEATURE_COLUMNS, FEATURE_DIM, HAND_FEATURE_DIM, LANDMARKS_PER_HAND
 from src.inference import BisindoPredictor, PredictionSmoother, WordBuilder
 from src.landmark_extractor import normalize_single_hand, normalize_two_hand_landmarks
@@ -79,6 +79,20 @@ def test_infer_metadata_layouts(tmp_path: Path) -> None:
 
     p4 = tmp_path / "images" / "train" / "a" / "augmented_image_1.jpg"
     assert infer_metadata(p4, tmp_path) == ("train", "A")
+
+    p5 = tmp_path / "images" / "val" / "b" / "rotate_image_2.jpg"
+    assert infer_metadata(p5, tmp_path) == ("val", "B")
+
+    p6 = tmp_path / "images" / "test" / "c" / "10.jpg"
+    assert infer_metadata(p6, tmp_path) == ("test", "C")
+
+
+def test_infer_source_kind() -> None:
+    assert infer_source_kind(Path("train/A/augmented_image_1.jpg")) == "augmented"
+    assert infer_source_kind(Path("val/B/FLIP_image_2.jpg")) == "augmented"
+    assert infer_source_kind(Path("val/C/Rotate_image_3.jpg")) == "augmented"
+    assert infer_source_kind(Path("train/A/12.jpg")) == "original"
+    assert infer_source_kind(Path("A/A_0001.jpg")) == "original"
 
 
 def test_prediction_smoother_and_word_builder() -> None:
