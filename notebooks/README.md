@@ -1,16 +1,14 @@
-# Notebook Eksplorasi & Evaluasi (`IsyaratKu_EDA_dan_Pemodelan.ipynb`)
+# Notebook Eksplorasi, Pendamping BAB II–IV, & Evaluasi
 
-Folder ini berisi notebook Jupyter [IsyaratKu_EDA_dan_Pemodelan.ipynb](IsyaratKu_EDA_dan_Pemodelan.ipynb) untuk analisis eksploratif dataset landmark BISINDO, proyeksi PCA, perbandingan model, serta uji prediksi gambar mentah.
+Folder `notebooks/` berisi 3 notebook Jupyter untuk eksplorasi dataset BISINDO, reproduksi analisis BAB II–III, serta pemeriksaan ulang evaluasi & simulasi aplikasi BAB IV:
+
+1. **[`IsyaratKu_EDA_dan_Pemodelan.ipynb`](IsyaratKu_EDA_dan_Pemodelan.ipynb)** — Audit ekstraksi (`11.470` → `9.085`), distribusi `train`/`val` & 1 vs 2 tangan, komposisi prefix berkas, proyeksi PCA 2D & 50-D, perbandingan model, confusion matrix, dan uji gambar mentah.
+2. **[`IsyaratKu_Pendamping_BAB_II_III.ipynb`](IsyaratKu_Pendamping_BAB_II_III.ipynb)** — Gambar `2.1–2.3` (citra latih, landmark 21 titik, audit deteksi) serta sel BAB III (pengolahan koordinat 129-D, pelatihan ulang 3 model dengan parameter terpilih, hitungan kombinasi grid `GridSearchCV`, varians PCA 40-D, dan kesamaan centroid antar-split).
+3. **[`IsyaratKu_Evaluasi_BAB_IV.ipynb`](IsyaratKu_Evaluasi_BAB_IV.ipynb)** — Pemeriksaan ulang metrik `metrics_summary.json`, jumlah prediksi benar/salah per model, evaluasi per kelas `A–Z`, serta simulasi komponen aplikasi (`BisindoPredictor.predict_all`, `PredictionSmoother`, dan `WordBuilder`).
 
 ## Prasyarat Menjalankan Notebook
-1. Aktifkan virtual environment `.venv` berbasis **Python 3.11** (kernel `IsyaratKu .venv`). Sel pertama notebook memvalidasi bahwa interpreter aktif berada di dalam `.venv`.
+1. Aktifkan virtual environment `.venv` berbasis **Python 3.11** (kernel **`Python 3.11 (IsyaratKu .venv)`**). Sel pertama tiap notebook memvalidasi bahwa interpreter aktif berada di dalam `.venv`.
 2. Pastikan artefak berikut sudah tersedia (sudah termasuk di repositori):
    - `data/processed/bisindo_landmarks.csv`
    - `data/processed/extraction_audit.json`
    - `models/metrics_summary.json` dan file model `.joblib` (`svm_bisindo.joblib`, `rf_bisindo.joblib`, `knn_bisindo.joblib`)
-
-## Ringkasan Isi Notebook
-1. **Audit Ekstraksi & EDA**: Distribusi `train` vs `val` per kelas (`A–Z`), proporsi gestur 1 tangan vs 2 tangan, serta komposisi prefix file (`original` vs `augmented`).
-2. **Proyeksi PCA**: Kurva *cumulative explained variance* hingga 50 komponen dan visualisasi proyeksi PCA 2D untuk 26 kelas.
-3. **Evaluasi Model**: Perbandingan metrik validasi (`Accuracy`, `Macro Precision/Recall/F1`, `ROC-AUC`, dan latensi inferensi) antara SVM, Random Forest, dan kNN serta *confusion matrix* SVM.
-4. **Uji Citra Mentah**: Pengujian *end-to-end* langsung pada sampel citra validasi Kaggle atau foto pribadi melalui variabel `CUSTOM_IMAGE_PATH`.
