@@ -401,6 +401,60 @@ def _render_prediction_panel(
             _render_challenge_bar()
 
 
+def _probe_available_cameras(max_index: int = 3) -> list[int]:
+    """Return camera indices that open and deliver a valid frame."""
+    found: list[int] = []
+    for idx in range(max_index + 1):
+        cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(idx)
+        if cap.isOpened():
+            ok, _ = cap.read()
+            if ok:
+                found.append(idx)
+        cap.release()
+    return found
+
+
+def _render_static_image_prediction(
+    image_bytes: bytes,
+    predictor: BisindoPredictor,
+    available: list[str],
+    primary_model: str,
+    key_prefix: str,
+) -> None:
+    """Decode an uploaded or browser-captured image and render 3-model predictions."""
+    raw_bytes = np.frombuffer(image_bytes, dtype=np.uint8)
+    img_bgr = cv2.imdecode(raw_bytes, cv2.IMREAD_COLOR)
+    if img_bgr is None:
+        return
+
+    with HandLandmarkExtractor(static_image_mode=True) as extractor:
+        features, annotated, num_hands = extractor.extract_from_bgr(img_bgr, draw=True)
+    col_img, col_res = st.columns([1.2, 1])
+    col_img.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), width="stretch")
+    if features is None:
+        col_res.error("Tangan tidak terdeteksi pada gambar. Gunakan foto dengan posisi tangan lebih jelas.")
+        return
+
+    all_preds = predictor.predict_all(features)
+    lbl, _, top3, _ = all_preds[primary_model]
+    col_res.markdown(f"**Hasil Perbandingan 3 Model ({num_hands} Tangan)**")
+    col_res.markdown(
+        _build_compare_cards_html(all_preds, available, primary_model),
+        unsafe_allow_html=True,
+    )
+    for rank, (cand, prob) in enumerate(top3, 1):
+        col_res.progress(min(max(float(prob), 0.0), 1.0), text=f"#{rank}  {cand} — {prob * 100:.1f}%")
+    if col_res.button(
+        f"Tambahkan '{lbl}' ke Papan Kata",
+        key=f"add_{key_prefix}",
+        icon=":material/add:",
+        type="primary",
+        width="stretch",
+    ):
+        st.session_state.word_builder.text += lbl
+        st.rerun()
+
+
 def _render_live_tab(predictor: BisindoPredictor) -> None:
     available = predictor.available_models()
     if not available:
@@ -420,6 +474,22 @@ def _render_live_tab(predictor: BisindoPredictor) -> None:
         min_conf = st.slider("Ambang Confidence", 0.1, 0.95, 0.55, 0.05)
         window_size = st.slider("Jendela Smoothing (frame)", 3, 25, 10, 1)
         hold_secs = st.slider("Durasi Tahan Huruf (detik)", 0.5, 3.0, 1.2, 0.1)
+        cam_options = st.session_state.get("detected_cameras") or [0, 1, 2]
+        cam_index = st.selectbox(
+            "Sumber Kamera",
+            cam_options,
+            index=0,
+            format_func=lambda idx: f"Kamera {idx} ({'Utama / Laptop' if idx == 0 else 'Eksternal / Virtual'})",
+        )
+        if st.button("Cek Kamera Aktif", width="stretch"):
+            st.session_state.run_camera = False
+            detected = _probe_available_cameras(3)
+            if detected:
+                st.session_state.detected_cameras = detected
+                st.success(f"Kamera aktif ditemukan: {detected}")
+                st.rerun()
+            else:
+                st.warning("Tidak ada kamera bebas. Pastikan OBS sudah melepas kamera.")
         mirror_cam = st.checkbox("Mirror Kamera", value=True)
         st.session_state.challenge_enabled = st.checkbox(
             "Mode Tantangan Eja Kata", value=st.session_state.challenge_enabled
@@ -446,11 +516,14 @@ def _render_live_tab(predictor: BisindoPredictor) -> None:
     pred_slot = info_col.empty()
 
     if st.session_state.run_camera:
-        cap = cv2.VideoCapture(0, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(0)
+        cap = cv2.VideoCapture(cam_index, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(cam_index)
         if not cap.isOpened():
-            cap = cv2.VideoCapture(0)
+            cap = cv2.VideoCapture(cam_index)
         if not cap.isOpened():
-            st.error("Tidak dapat mengakses webcam (index 0).")
+            st.error(
+                f"Tidak dapat mengakses webcam (index {cam_index}). "
+                "Pastikan kamera tidak sedang dipakai aplikasi lain (mis. OBS) atau coba pilih Kamera lain di sidebar."
+            )
             st.session_state.run_camera = False
         else:
             smoother = PredictionSmoother(window_size=window_size, min_confidence=min_conf)
@@ -519,36 +592,23 @@ def _render_live_tab(predictor: BisindoPredictor) -> None:
         )
 
     st.divider()
-    st.subheader("Uji Cepat via Upload Gambar")
-    uploaded = st.file_uploader("Upload citra gestur tangan (.jpg / .png)", type=["jpg", "jpeg", "png"])
-    if uploaded is not None:
-        raw_bytes = np.frombuffer(uploaded.read(), dtype=np.uint8)
-        img_bgr = cv2.imdecode(raw_bytes, cv2.IMREAD_COLOR)
-        if img_bgr is not None:
-            with HandLandmarkExtractor(static_image_mode=True) as extractor:
-                features, annotated, num_hands = extractor.extract_from_bgr(img_bgr, draw=True)
-            col_img, col_res = st.columns([1.2, 1])
-            col_img.image(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), width="stretch")
-            if features is None:
-                col_res.error("Tangan tidak terdeteksi pada gambar. Gunakan foto dengan posisi tangan lebih jelas.")
-            else:
-                all_preds = predictor.predict_all(features)
-                lbl, _, top3, _ = all_preds[primary_model]
-                col_res.markdown(f"**Hasil Perbandingan 3 Model ({num_hands} Tangan)**")
-                col_res.markdown(
-                    _build_compare_cards_html(all_preds, available, primary_model),
-                    unsafe_allow_html=True,
-                )
-                for rank, (cand, prob) in enumerate(top3, 1):
-                    col_res.progress(min(max(float(prob), 0.0), 1.0), text=f"#{rank}  {cand} — {prob * 100:.1f}%")
-                if col_res.button(
-                    f"Tambahkan '{lbl}' ke Papan Kata",
-                    icon=":material/add:",
-                    type="primary",
-                    width="stretch",
-                ):
-                    st.session_state.word_builder.text += lbl
-                    st.rerun()
+    st.subheader("Uji Cepat: Upload Gambar & Kamera Browser")
+    up_col, cam_col = st.columns(2)
+    with up_col:
+        uploaded = st.file_uploader("Upload citra gestur tangan (.jpg / .png)", type=["jpg", "jpeg", "png"])
+        if uploaded is not None:
+            _render_static_image_prediction(uploaded.read(), predictor, available, primary_model, "upload")
+
+    with cam_col:
+        if st.toggle("Aktifkan Kamera Browser (untuk Link Cloud / HP)", value=False):
+            snapshot = st.camera_input("Ambil foto gestur tangan lewat browser")
+            if snapshot is not None:
+                _render_static_image_prediction(snapshot.read(), predictor, available, primary_model, "browser_cam")
+        else:
+            st.info(
+                "Aktifkan toggle di atas jika aplikasi diakses lewat link online (Streamlit Cloud / HP) "
+                "agar bisa langsung memotret lewat kamera browser."
+            )
 
 
 def _render_evaluation_tab() -> None:

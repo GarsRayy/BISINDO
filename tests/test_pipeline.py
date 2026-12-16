@@ -51,14 +51,14 @@ def test_normalize_two_hand_landmarks_padding_and_ordering() -> None:
     assert np.allclose(normalize_two_hand_landmarks([]), 0.0)
 
     # Default filter_resting=False keeps both hands in the 129-D vector
-    unfiltered_vec = normalize_two_hand_landmarks([active_hand, resting_hand], ["Right", "Left"])
-    assert not np.allclose(unfiltered_vec[HAND_FEATURE_DIM:], 0.0)
-
-    # Resting hand at bottom of frame should be dropped when filter_resting=True
     active_hand = _make_hand(offset_x=0.3)
     active_hand[:, 1] *= 0.4
     resting_hand = _make_hand(offset_x=0.4)
     resting_hand[:, 1] += 0.65
+    unfiltered_vec = normalize_two_hand_landmarks([active_hand, resting_hand], ["Right", "Left"])
+    assert not np.allclose(unfiltered_vec[HAND_FEATURE_DIM:], 0.0)
+
+    # Resting hand at bottom of frame should be dropped when filter_resting=True
     filtered_vec = normalize_two_hand_landmarks(
         [active_hand, resting_hand], ["Right", "Left"], filter_resting=True
     )
